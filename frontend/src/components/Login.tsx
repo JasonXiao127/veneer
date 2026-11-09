@@ -1,6 +1,13 @@
 import { useEffect, useState } from "react";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { Card } from "@astryxdesign/core/Card";
+import { Heading } from "@astryxdesign/core/Heading";
+import { Spinner } from "@astryxdesign/core/Spinner";
+import { Text } from "@astryxdesign/core/Text";
+import { TextInput } from "@astryxdesign/core/TextInput";
+import { VStack } from "@astryxdesign/core/VStack";
 import { apiFetch } from "../lib/api";
-import { btnPrimary, card, colors, errText, fieldLabel, input, warnText } from "../lib/theme";
 
 export function Login({ notice, onDone }: { notice?: string | null; onDone: (info: { webapiVersion: string; isV5: boolean }) => void }) {
   const [username, setUsername] = useState("admin");
@@ -47,68 +54,81 @@ export function Login({ notice, onDone }: { notice?: string | null; onDone: (inf
     }
   }
 
+  if (probing) {
+    return (
+      <div style={styles.wrap}>
+        <Spinner size="lg" label="Checking session…" />
+      </div>
+    );
+  }
+
   return (
     <div style={styles.wrap}>
-      {probing ? (
-        <p role="status" style={{ color: colors.muted, fontSize: 14 }}>Checking session…</p>
-      ) : (
-      <form onSubmit={submit} style={{ ...card, width: 320, padding: 24 }} className="vn-dialog-card vn-login-card">
-        <style>{loginMobileCss}</style>
-        <h1 style={{ margin: "0 0 4px", fontSize: 20 }}>Veneer</h1>
-        <p style={{ margin: "0 0 16px", color: colors.muted, fontSize: 13 }}>Log in with your qBittorrent credentials</p>
-        {notice && <p style={warnText}>{notice}</p>}
-        <label htmlFor="login-username" style={fieldLabel}>
-          Username
-          <input id="login-username" style={input} value={username} onChange={(e) => setUsername(e.target.value)} autoComplete="username" />
-        </label>
-        <label htmlFor="login-password" style={fieldLabel}>
-          Password
-          <input
-            id="login-password"
-            style={input}
-            type="password"
-            value={password}
-            onChange={(e) => setPassword(e.target.value)}
-            autoComplete="current-password"
-          />
-        </label>
-        {err && <p style={errText}>{err}</p>}
-        <button style={{ ...btnPrimary, marginTop: 8, padding: "9px 12px" }} disabled={busy} type="submit">
-          {busy ? "Logging in…" : "Log in"}
-        </button>
-      </form>
-      )}
+      <div style={styles.cardWrap}>
+        <Card width="100%" padding={6} elevation="low">
+          <form onSubmit={submit} style={styles.form}>
+            <VStack gap={1}>
+              <div style={styles.brandRow}>
+                <span style={styles.logo} aria-hidden="true">V</span>
+                <Heading level={1} style={{ fontSize: 22, lineHeight: 1.2 }}>Veneer</Heading>
+              </div>
+              <Text type="supporting">Log in with your qBittorrent credentials</Text>
+            </VStack>
+            {notice ? <Banner status="warning" title={notice} role="status" /> : null}
+            <TextInput
+              label="Username"
+              value={username}
+              onChange={setUsername}
+              autoComplete="username"
+              hasAutoFocus
+            />
+            <TextInput
+              label="Password"
+              type="password"
+              value={password}
+              onChange={setPassword}
+              autoComplete="current-password"
+            />
+            {err ? <Banner status="error" title={err} role="alert" /> : null}
+            <Button
+              type="submit"
+              variant="primary"
+              label="Log in"
+              isLoading={busy}
+              width="100%"
+            />
+          </form>
+        </Card>
+      </div>
     </div>
   );
 }
 
 const styles: Record<string, React.CSSProperties> = {
-  wrap: { display: "flex", alignItems: "center", justifyContent: "center", minHeight: "100vh", background: colors.bg, color: colors.text },
+  wrap: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: "100vh",
+    padding: 16,
+    color: "var(--color-text-primary, #e5e7eb)",
+    background:
+      "radial-gradient(1000px 560px at 50% -12%, rgba(59,130,246,0.16), transparent 62%), var(--color-background-body, #0b0e14)",
+  },
+  cardWrap: { width: "100%", maxWidth: 360 },
+  form: { display: "flex", flexDirection: "column", gap: 14 },
+  brandRow: { display: "flex", alignItems: "center", gap: 10, marginBottom: 2 },
+  logo: {
+    display: "inline-flex",
+    alignItems: "center",
+    justifyContent: "center",
+    width: 34,
+    height: 34,
+    borderRadius: 9,
+    background: "linear-gradient(135deg, #3b82f6, #7c3aed)",
+    color: "#fff",
+    fontSize: 18,
+    fontWeight: 700,
+    flexShrink: 0,
+  },
 };
-
-/**
- * Mobile-only overrides (desktop >768px never matches → desktop unchanged).
- */
-const loginMobileCss = `
-@media (max-width: 768px) {
-  .vn-login-card {
-    max-height: 92dvh !important;
-    overflow-y: auto !important;
-    -webkit-overflow-scrolling: touch;
-  }
-  .vn-login-card input,
-  .vn-login-card select {
-    font-size: 16px !important;
-    min-height: 40px !important;
-  }
-  .vn-login-card button {
-    min-height: 44px !important;
-    width: 100% !important;
-  }
-}
-@media (max-width: 480px) {
-  .vn-login-card {
-    width: 100% !important;
-  }
-}
-`;

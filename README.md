@@ -29,6 +29,7 @@ npm run dev:frontend   # http://localhost:5173, /api proxied to $PORT (default 8
 - Behind a reverse proxy: set `TRUST_PROXY=true` **and** have the proxy overwrite `X-Forwarded-Host` (or set `PUBLIC_ORIGIN` to the browser-facing URL) so the login origin check works. Never forward a client-supplied `X-Forwarded-Host`.
 - Views: Torrents (site grouping, bulk actions), Search (plugins + results), RSS (feeds + auto-download rules), Logs (main + peer bans), Rules (per-site seed enforcement, auto-applied every `RULES_INTERVAL_MIN` while sessions are active).
 - Seed rules: `{ match by site/private/public, ratioLimit, seedingTimeLimit, inactiveSeedingTimeLimit }` enforced via `setShareLimits` (qB 5.2+ also gets `shareLimitAction`).
+- Frontend theme: the shell uses Astryx. Edit `frontend/src/themes/veneer/veneerTheme.ts` and run `npm --prefix frontend run theme:build` to regenerate `veneer.css` / `veneer.js`.
 
 ## Configuration
 

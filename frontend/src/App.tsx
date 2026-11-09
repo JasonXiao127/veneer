@@ -1,5 +1,13 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import { Banner } from "@astryxdesign/core/Banner";
+import { Button } from "@astryxdesign/core/Button";
+import { HStack } from "@astryxdesign/core/HStack";
+import { Icon } from "@astryxdesign/core/Icon";
+import { IconButton } from "@astryxdesign/core/IconButton";
+import { Spinner } from "@astryxdesign/core/Spinner";
+import { Tab, TabList } from "@astryxdesign/core/TabList";
+import { FolderCog, Plus, Settings } from "lucide-react";
 import { Login } from "./components/Login";
 import { SpeedBar } from "./components/SpeedBar";
 import { TorrentTable } from "./components/TorrentTable";
@@ -15,10 +23,19 @@ import { RulesPanel } from "./components/RulesPanel";
 import { useQbSync, resetSyncState, siteInfoFor } from "./hooks/useQbSync";
 import { presetFor } from "./lib/seedPresets";
 import { apiFetch } from "./lib/api";
-import { btnPrimary, btn, colors } from "./lib/theme";
 import type { Torrent } from "./types";
 
 const qc = new QueryClient();
+
+const VIEWS = ["torrents", "search", "rss", "logs", "rules"] as const;
+type View = (typeof VIEWS)[number];
+const VIEW_LABELS: Record<View, string> = {
+  torrents: "Torrents",
+  search: "Search",
+  rss: "RSS",
+  logs: "Logs",
+  rules: "Rules",
+};
 
 function Shell() {
   const [authed, setAuthed] = useState<boolean | null>(null);
@@ -28,7 +45,7 @@ function Shell() {
   const [adding, setAdding] = useState(false);
   const [showOrganize, setShowOrganize] = useState(false);
   const [showPrefs, setShowPrefs] = useState(false);
-  const [view, setView] = useState<"torrents" | "search" | "rss" | "logs" | "rules">("torrents");
+  const [view, setView] = useState<View>("torrents");
   const [notice, setNotice] = useState<string | null>(null);
   // Responsive only: desktop path ignores this (base styles untouched).
   const [isMobile, setIsMobile] = useState(
@@ -130,67 +147,105 @@ function Shell() {
     resetSyncState();
   }
 
-  if (authed === null) return <p style={{ color: colors.muted, padding: 24 }}>Loading…</p>;
+  if (authed === null) {
+    return (
+      <div style={styles.loadingWrap}>
+        <Spinner size="lg" label="Loading…" />
+      </div>
+    );
+  }
   if (!authed) return <Login notice={notice} onDone={(info) => { setIsV5(info.isV5); setNotice(null); setAuthed(true); }} />;
 
   return (
-    <div style={{ background: colors.bg, minHeight: "100vh", overflowX: "clip", maxWidth: "100vw" }}>
+    <div style={{ background: "var(--color-background-body, #0b0e14)", minHeight: "100vh", overflowX: "clip", maxWidth: "100vw" }}>
       <SpeedBar s={sync.serverState} onLogout={logout} />
-      <nav aria-label="Views" style={isMobile ? { padding: "8px 12px 0", display: "flex", flexWrap: "wrap", gap: 8 } : { padding: "8px 16px 0", display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {(["torrents", "search", "rss", "logs", "rules"] as const).map((v) => (
-          <button
-            key={v}
-            aria-pressed={view === v}
-            onClick={() => setView(v)}
-            style={isMobile ? { ...(view === v ? btnPrimary : btn), margin: 0, minHeight: 44, padding: "8px 14px", textTransform: "capitalize" } : { ...(view === v ? btnPrimary : btn), margin: 0, textTransform: "capitalize" }}
+      <div style={{ ...styles.navRow, padding: isMobile ? "8px 12px 0" : "8px 16px 0" }}>
+        <div style={styles.navTabs}>
+          <TabList
+            value={view}
+            onChange={(v) => setView(v as View)}
+            size="sm"
+            hasDivider
+            aria-label="Views"
           >
-            {v}
-          </button>
-        ))}
-        <span style={{ flex: 1 }} />
-        <button style={isMobile ? { ...btn, margin: 0, minHeight: 44, padding: "8px 14px" } : { ...btn, margin: 0 }} onClick={() => setShowPrefs(true)}>Preferences</button>
+            {VIEWS.map((v) => (
+              <Tab key={v} value={v} label={VIEW_LABELS[v]} />
+            ))}
+          </TabList>
+        </div>
+        <HStack gap={1} vAlign="center" wrap="wrap">
+          <IconButton
+            label="Preferences"
+            icon={<Icon icon={Settings} />}
+            variant="ghost"
+            size="sm"
+            tooltip="Preferences"
+            onClick={() => setShowPrefs(true)}
+          />
+          {view === "torrents" && (
+            <>
+              <IconButton
+                label="Organize categories and tags"
+                icon={<Icon icon={FolderCog} />}
+                variant="ghost"
+                size="sm"
+                tooltip="Organize categories and tags"
+                onClick={() => setShowOrganize(true)}
+              />
+              <Button
+                variant="primary"
+                size="sm"
+                label="Add torrent"
+                icon={<Icon icon={Plus} />}
+                onClick={() => setAdding(true)}
+              >
+                Add
+              </Button>
+            </>
+          )}
+        </HStack>
+      </div>
+      {sync.error && (
+        <div style={{ padding: isMobile ? "8px 12px 0" : "8px 16px 0" }}>
+          <Banner status="error" title="Sync error" description={sync.error} role="alert" />
+        </div>
+      )}
+      <main>
         {view === "torrents" && (
           <>
-            <button style={isMobile ? { ...btn, margin: 0, minHeight: 44, padding: "8px 14px" } : { ...btn, margin: 0 }} onClick={() => setShowOrganize(true)}>Organize…</button>
-            <button style={isMobile ? { ...btnPrimary, margin: 0, minHeight: 44, padding: "8px 14px" } : { ...btnPrimary, margin: 0 }} onClick={() => setAdding(true)}>+ Add</button>
+            <TorrentTable torrents={sync.torrentList} selection={selection} onSelection={setSelection} onOpen={setOpen} siteOf={(t) => siteInfoFor(t)} loading={sync.rid === 0 && sync.torrentList.length === 0 && !sync.error} syncError={sync.error} isV5={isV5} />
+            <BulkBar
+              selection={selection}
+              isV5={isV5}
+              onClear={() => setSelection([])}
+              onDone={sync.refetch}
+              onDeleted={(hashes) => setOpen((o) => (o && hashes.includes(o.hash) ? null : o))}
+              suggestedPresetId={suggestedPresetId}
+            />
+            <DetailDrawer torrent={openLive} onClose={() => setOpen(null)} />
           </>
         )}
-      </nav>
-      {sync.error && <p style={{ color: colors.warn, fontSize: 12, padding: "8px 16px 0" }}>sync: {sync.error}</p>}
-      {view === "torrents" && (
-        <>
-          <TorrentTable torrents={sync.torrentList} selection={selection} onSelection={setSelection} onOpen={setOpen} siteOf={(t) => siteInfoFor(t)} loading={sync.rid === 0 && sync.torrentList.length === 0 && !sync.error} syncError={sync.error} isV5={isV5} />
-          <BulkBar
-            selection={selection}
-            isV5={isV5}
-            onClear={() => setSelection([])}
-            onDone={sync.refetch}
-            onDeleted={(hashes) => setOpen((o) => (o && hashes.includes(o.hash) ? null : o))}
-            suggestedPresetId={suggestedPresetId}
-          />
-          <DetailDrawer torrent={openLive} onClose={() => setOpen(null)} />
-        </>
-      )}
-      {view === "search" && (
-        <div style={{ padding: isMobile ? "8px 12px" : "8px 16px" }}>
-          <SearchPanel maxHeight="70vh" />
-        </div>
-      )}
-      {view === "rss" && (
-        <div style={{ padding: isMobile ? "8px 12px" : "8px 16px" }}>
-          <RssPanel maxHeight="70vh" />
-        </div>
-      )}
-      {view === "logs" && (
-        <div style={{ padding: isMobile ? "8px 12px" : "8px 16px" }}>
-          <LogPanel maxHeight="70vh" />
-        </div>
-      )}
-      {view === "rules" && (
-        <div style={{ padding: isMobile ? "8px 12px" : "8px 16px" }}>
-          <RulesPanel maxHeight="70vh" />
-        </div>
-      )}
+        {view === "search" && (
+          <div style={{ padding: isMobile ? "8px 12px" : "8px 16px" }}>
+            <SearchPanel maxHeight="70vh" />
+          </div>
+        )}
+        {view === "rss" && (
+          <div style={{ padding: isMobile ? "8px 12px" : "8px 16px" }}>
+            <RssPanel maxHeight="70vh" />
+          </div>
+        )}
+        {view === "logs" && (
+          <div style={{ padding: isMobile ? "8px 12px" : "8px 16px" }}>
+            <LogPanel maxHeight="70vh" />
+          </div>
+        )}
+        {view === "rules" && (
+          <div style={{ padding: isMobile ? "8px 12px" : "8px 16px" }}>
+            <RulesPanel maxHeight="70vh" />
+          </div>
+        )}
+      </main>
       {adding && (
         <AddDialog categories={sync.categories} isV5={isV5} onClose={() => setAdding(false)} onDone={sync.refetch} />
       )}
@@ -203,6 +258,26 @@ function Shell() {
     </div>
   );
 }
+
+const styles: Record<string, React.CSSProperties> = {
+  loadingWrap: {
+    display: "flex",
+    alignItems: "center",
+    justifyContent: "center",
+    minHeight: "100vh",
+    background: "var(--color-background-body, #0b0e14)",
+  },
+  navRow: {
+    display: "flex",
+    alignItems: "center",
+    gap: 8,
+    flexWrap: "wrap",
+  },
+  navTabs: {
+    flex: "1 1 280px",
+    minWidth: 0,
+  },
+};
 
 export default function App() {
   return (
